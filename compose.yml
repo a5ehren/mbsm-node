@@ -1,0 +1,31 @@
+services:
+  mbsm-node:
+    image: ${MBSM_IMAGE:-mbsm-node:latest}
+    build: .
+    ports:
+      - "3001:3001"
+    environment:
+      LOGIN_PASSWORD: ${LOGIN_PASSWORD:?Set LOGIN_PASSWORD in .env or the environment}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      HOST_DATA_DIR: ${HOST_DATA_DIR:-}
+      PUBLIC_IP: ${PUBLIC_IP:-}
+    volumes:
+      - ./data:/app/minecraft-data
+      - /var/run/docker.sock:/var/run/docker.sock
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
