@@ -2,7 +2,9 @@ import { createNodeWebSocket } from "@hono/node-ws";
 import { Hono } from "hono";
 import type { DatabaseSync } from "node:sqlite";
 import { createAuthMiddleware, createCsrfMiddleware } from "./auth/middleware.ts";
+import { AddonService } from "./bedrock/addons.ts";
 import { PlayerService } from "./bedrock/players.ts";
+import { WorldService } from "./bedrock/worlds.ts";
 import { BackupService } from "./files/archive.ts";
 import type { AuthService } from "./auth/service.ts";
 import type { AppConfig } from "./config.ts";
@@ -10,6 +12,7 @@ import { DockerApiError, DockerClient, parseDockerHost } from "./docker/client.t
 import { ServerLifecycleService } from "./docker/lifecycle.ts";
 import { HttpError } from "./errors.ts";
 import { RealtimeHub } from "./realtime/hub.ts";
+import { createAddonRoutes } from "./routes/addons.ts";
 import { createAuthRoutes } from "./routes/auth.ts";
 import { createBackupRoutes } from "./routes/backups.ts";
 import { createConsoleRoutes } from "./routes/console.ts";
@@ -18,6 +21,7 @@ import { createPlayerRoutes } from "./routes/players.ts";
 import { createServerRoutes } from "./routes/servers.ts";
 import { createSettingsRoutes } from "./routes/settings.ts";
 import { createStreamRoutes } from "./routes/stream.ts";
+import { createWorldRoutes } from "./routes/worlds.ts";
 
 export interface AppDeps {
   config: AppConfig;
@@ -28,6 +32,8 @@ export interface AppDeps {
   lifecycle?: ServerLifecycleService;
   players?: PlayerService;
   backups?: BackupService;
+  addons?: AddonService;
+  worlds?: WorldService;
 }
 
 export function createAppRuntime(deps: AppDeps) {
@@ -37,6 +43,8 @@ export function createAppRuntime(deps: AppDeps) {
     deps.lifecycle ?? new ServerLifecycleService({ db: deps.db, docker, config: deps.config, hub });
   const players = deps.players ?? new PlayerService({ lifecycle, docker, hub });
   const backups = deps.backups ?? new BackupService({ lifecycle, docker, config: deps.config });
+  const addons = deps.addons ?? new AddonService({ lifecycle, config: deps.config, hub });
+  const worlds = deps.worlds ?? new WorldService({ lifecycle, docker, hub });
   const app = new Hono();
   const nodeWebSocket = createNodeWebSocket({ app });
   const upgradeWebSocket = nodeWebSocket.upgradeWebSocket;
@@ -66,6 +74,8 @@ export function createAppRuntime(deps: AppDeps) {
     .route("/api", createPlayerRoutes(players))
     .route("/api", createFileRoutes(lifecycle, deps.config))
     .route("/api", createBackupRoutes(backups))
+    .route("/api", createAddonRoutes(addons, deps.config))
+    .route("/api", createWorldRoutes(worlds))
     .route("/api", createConsoleRoutes({ upgradeWebSocket, docker, lifecycle, players }));
   return { app: routes, injectWebSocket };
 }
