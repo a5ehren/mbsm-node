@@ -28,9 +28,11 @@ const configSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   HOST: z.string().min(1).default("0.0.0.0"),
   DATA_DIR: z.string().min(1),
-  DOCKER_HOST: z.string().min(1).optional(),
+  DOCKER_HOST: optionalNonEmptyString,
   HOST_DATA_DIR: optionalNonEmptyString,
-  LOGIN_PASSWORD: z.string().min(1),
+  LOGIN_PASSWORD: z
+    .string()
+    .refine((value) => value.trim().length > 0, "LOGIN_PASSWORD must not be blank"),
   SESSION_SECRET: optionalNonEmptyString,
   MAX_LOGIN_ATTEMPTS: z.coerce.number().int().positive().default(5),
   LOGIN_LOCKOUT_MINUTES: z.coerce.number().int().positive().default(15),

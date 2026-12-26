@@ -5,6 +5,7 @@ import { z } from "zod";
 import { SESSION_COOKIE_NAME, SESSION_TTL_SECONDS, type AuthService } from "../auth/service.ts";
 import { getClientIp } from "../auth/middleware.ts";
 import type { AppConfig } from "../config.ts";
+import { zodErrorHook } from "../errors.ts";
 
 const startedAt = Date.now();
 const loginSchema = z.object({ password: z.string().min(1) });
@@ -23,7 +24,7 @@ export function createAuthRoutes(options: { auth: AuthService; config: AppConfig
       const session = auth.validateSession(getCookie(c, SESSION_COOKIE_NAME));
       return c.json({ authenticated: session.valid });
     })
-    .post("/auth/login", zValidator("json", loginSchema), (c) => {
+    .post("/auth/login", zValidator("json", loginSchema, zodErrorHook), (c) => {
       const { password } = c.req.valid("json");
       const result = auth.login(password, {
         ip: getClientIp(c, config.trustProxy),

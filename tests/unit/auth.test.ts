@@ -141,10 +141,22 @@ describe("loadConfig", () => {
   it("fails closed when LOGIN_PASSWORD is missing or blank", () => {
     expect(() => loadConfig({ DATA_DIR: "/tmp/data" })).toThrow();
     expect(() => loadConfig({ DATA_DIR: "/tmp/data", LOGIN_PASSWORD: "" })).toThrow();
+    expect(() => loadConfig({ DATA_DIR: "/tmp/data", LOGIN_PASSWORD: "   " })).toThrow();
   });
 
   it("fails closed when DATA_DIR is missing or blank", () => {
     expect(() => loadConfig({ LOGIN_PASSWORD: "secret" })).toThrow();
     expect(() => loadConfig({ LOGIN_PASSWORD: "secret", DATA_DIR: "" })).toThrow();
+  });
+
+  it("falls back to the platform Docker host when DOCKER_HOST is empty", () => {
+    const config = loadConfig({
+      DATA_DIR: "/tmp/data",
+      LOGIN_PASSWORD: "secret",
+      DOCKER_HOST: "",
+    });
+    expect(config.dockerHost).toBe(
+      process.platform === "win32" ? "tcp://localhost:2375" : "/var/run/docker.sock",
+    );
   });
 });
