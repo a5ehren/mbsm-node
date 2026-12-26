@@ -1,6 +1,6 @@
 import { serve } from "@hono/node-server";
 import path from "node:path";
-import { createApp } from "./app.ts";
+import { createAppRuntime } from "./app.ts";
 import { DockerClient, parseDockerHost } from "./docker/client.ts";
 import { DockerEventWatcher } from "./docker/events.ts";
 import { ServerLifecycleService } from "./docker/lifecycle.ts";
@@ -21,7 +21,7 @@ const lifecycle = new ServerLifecycleService({ db, docker, config, hub });
 await lifecycle.init();
 const eventWatcher = new DockerEventWatcher({ docker, db, hub });
 eventWatcher.start();
-const app = createApp({ config, db, auth, docker, hub, lifecycle });
+const { app, injectWebSocket } = createAppRuntime({ config, db, auth, docker, hub, lifecycle });
 
 const server = serve(
   {
@@ -33,6 +33,8 @@ const server = serve(
     console.log(`mbsm-node listening on ${info.address}:${info.port}`);
   },
 );
+
+injectWebSocket(server);
 
 const pruneInterval = setInterval(() => {
   auth.pruneExpired();

@@ -152,7 +152,7 @@ export class ServerLifecycleService {
     this.hostDataDir = this.config.dataDir;
   }
 
-  private async withServerLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
+  async withServerLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
     const previous = this.locks.get(id) ?? Promise.resolve();
     const next = previous.catch(() => undefined).then(fn);
     this.locks.set(id, next);
@@ -218,6 +218,15 @@ export class ServerLifecycleService {
     const row = this.db.prepare("SELECT * FROM servers WHERE id = ?").get(id);
     if (!row) throw new HttpError(404, "SERVER_NOT_FOUND", `Server ${id} was not found`);
     return rowToServer(row);
+  }
+
+  getServerDataDir(id: string): string {
+    this.getServer(id);
+    const override = this.db
+      .prepare("SELECT value FROM settings WHERE key = ?")
+      .get(`server_host_path.${id}`)?.value;
+    if (typeof override === "string" && override) return override;
+    return this.serverDataDir(id);
   }
 
   async listServersWithStatus(): Promise<ServerWithStatus[]> {

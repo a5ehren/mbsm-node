@@ -61,6 +61,8 @@ export class MockDockerServer {
   private readonly sockets = new Set<Socket>();
   private readonly containers = new Map<string, MockContainer>();
   private readonly execs = new Map<string, MockExec>();
+  private readonly executedCommands: Array<{ containerId: string; cmd: string[] }> = [];
+  private readonly actionCounts = new Map<string, { start: number; stop: number }>();
   private readonly images = new Set<string>();
   private readonly eventStreams = new Set<ServerResponse>();
   private readonly logStreams = new Map<string, Set<ServerResponse>>();
@@ -171,6 +173,18 @@ export class MockDockerServer {
 
   containerCount(): number {
     return this.containers.size;
+  }
+
+  logStreamCount(id: string): number {
+    return this.logStreams.get(id)?.size ?? 0;
+  }
+
+  getExecutedCommands(): Array<{ containerId: string; cmd: string[] }> {
+    return [...this.executedCommands];
+  }
+
+  getActionCounts(id: string): { start: number; stop: number } {
+    return { ...(this.actionCounts.get(id) ?? { start: 0, stop: 0 }) };
   }
 
   addLog(id: string, stream: "stdout" | "stderr", text: string): void {
@@ -375,6 +389,9 @@ export class MockDockerServer {
             return;
           }
           container.running = true;
+          const startCounts = this.actionCounts.get(container.id) ?? { start: 0, stop: 0 };
+          startCounts.start += 1;
+          this.actionCounts.set(container.id, startCounts);
           this.emitContainerEvent("start", container);
         } else if (action === "stop") {
           if (!container.running) {
@@ -383,6 +400,9 @@ export class MockDockerServer {
             return;
           }
           container.running = false;
+          const stopCounts = this.actionCounts.get(container.id) ?? { start: 0, stop: 0 };
+          stopCounts.stop += 1;
+          this.actionCounts.set(container.id, stopCounts);
           this.emitContainerEvent("die", container);
         } else {
           container.running = true;
@@ -415,6 +435,7 @@ export class MockDockerServer {
       }
       if (method === "POST" && segments[2] === "exec") {
         const body = JSON.parse(await readBody(req)) as { Cmd?: string[] };
+        this.executedCommands.push({ containerId: container.id, cmd: body.Cmd ?? [] });
         const result = this.nextExecResult ?? {
           exitCode: 0,
           stdout: `executed:${(body.Cmd ?? []).join(" ")}\n`,
