@@ -3,7 +3,7 @@ services:
     image: ${MBSM_IMAGE:-mbsm-node:latest}
     build: .
     ports:
-      - "3001:3001"
+      - "${HOST_PORT:-3001}:3001"
     environment:
       LOGIN_PASSWORD: ${LOGIN_PASSWORD:?Set LOGIN_PASSWORD in .env or the environment}
       SESSION_SECRET: ${SESSION_SECRET:-}
